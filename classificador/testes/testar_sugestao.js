@@ -28,9 +28,9 @@ const ESP = [
   [22, 'ESPONJA SINTETICA SCOTCH-BRITE MULTIUSO 3UN', '', '', '', 'ESPONJA SINTETICA COMUM'], // caractere especial da marca fica
   [23, "CHOCOLATE M&M'S AMENDOIM 148G", '', '', '', 'CHOCOLATE OUTROS'], // categoria do arquivo que não existe na biblioteca: vem a sugestão
   [24, 'TEMPERO BONZAO COLORAU 80G', 'BONZAO', null, '', ''], // COLORAU no arquivo não é marca em tempero: vale a marca sugerida
-  [25, null, '', '', '', ''], // COLORADO em tempero não vira marca (nem sugestão)
+  [25, null, '', 'OUTRO FABRICANTE', '', ''], // COLORADO em tempero não vira marca (nem sugestão); FABRICANTE vazio no arquivo: classificado
   [26, 'GARRAFA TERMICA DOLCE HOME 500ML 1UN', 'DOLCE HOME', null, '', ''], // TERMICA no arquivo não é marca: vale a marca da descrição, sem TERMICA repetido
-  [27, null, '', '', '', ''], // TERMICA, SQUEEZE, GARRA não viram marca sugerida
+  [27, null, '', 'OUTRO FABRICANTE', '', ''], // TERMICA, SQUEEZE, GARRA não viram marca sugerida; FABRICANTE vazio no arquivo: classificado
   [28, 'COMPLEMENTO NUTRICIONAL VITAFOR TERMO PLUS 90CPS', '', '', 90, 1, 90, ''], // UNIDADES / CONTENIDO UNITARIO / CONTENIDO vazios no arquivo: sempre preenchidos
   [29, 'GOMA DE MASCAR BUZZY TUTTI FRUTTI 360G', '', '', 360, 1, 360, '']
 ];

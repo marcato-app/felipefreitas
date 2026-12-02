@@ -176,7 +176,7 @@ td.alert{color:var(--warn); font-size:12px}
   <section class="step" aria-labelledby="s4">
     <div class="step-h"><span class="n">4</span><h2 id="s4">Classificar</h2>
       <p>Categoria por votação entre as descrições de cada código (as primeiras pesam mais; a sugerida desempata). Conteúdo em g ou ml, packs somados. Descritivo = início + marca + complementos + quantidade.</p></div>
-    <div class="bar"><button class="pri" id="btnRun" disabled>Classificar</button><button id="btnSug" disabled title="Colunas separadas: não mexe em nenhuma coluna do arquivo, só acrescenta o DESCRITIVO PADRONIZADO e as colunas MARCA SUGERIDA, FABRICANTE SUGERIDO, QUANTIDADE SUGERIDA, UNIDADES SUGERIDA, CONTENIDO UNITARIO SUGERIDO e CATEGORIA SUGERIDA. Sobrepor: grava as sugestões nas próprias colunas do arquivo, destaca em amarelo o que mudou e lista o valor anterior em AJUSTES DO APP">Padronizar descritivo + sugestões</button><select id="sugModo" title="Como as sugestões de marca, fabricante, quantidade, unidades, contenido unitário e categoria saem na planilha do Padronizar descritivo + sugestões"><option value="colunas">Sugestões em colunas separadas</option><option value="sobrepor">Sugestões sobrepostas no arquivo (ajustes destacados)</option></select><button id="btnDownload" disabled>Baixar planilha .xlsx</button><span class="note" id="runState">Envie o backlog para começar.</span></div>
+    <div class="bar"><button class="pri" id="btnRun" disabled>Classificar</button><button id="btnSug" disabled title="Colunas separadas: não mexe em nenhuma coluna do arquivo, só acrescenta o DESCRITIVO PADRONIZADO e as colunas MARCA SUGERIDA, FABRICANTE SUGERIDO, QUANTIDADE SUGERIDA, UNIDADES SUGERIDA, CONTENIDO UNITARIO SUGERIDO e CATEGORIA SUGERIDA. Sobrepor: grava as sugestões nas próprias colunas do arquivo, destaca em amarelo o que mudou e lista o valor anterior em AJUSTES DO APP. O que faltar no arquivo (coluna vazia ou ausente) o app sempre classifica: marca, fabricante, unidades, contenido unitário, contenido e categoria">Padronizar descritivo + sugestões</button><select id="sugModo" title="Como as sugestões de marca, fabricante, quantidade, unidades, contenido unitário e categoria saem na planilha do Padronizar descritivo + sugestões"><option value="colunas">Sugestões em colunas separadas</option><option value="sobrepor">Sugestões sobrepostas no arquivo (ajustes destacados)</option></select><button id="btnDownload" disabled>Baixar planilha .xlsx</button><span class="note" id="runState">Envie o backlog para começar.</span></div>
     <div class="progress" aria-hidden="true"><div id="prog"></div></div>
     <div id="results" class="hidden" style="display:flex;flex-direction:column;gap:14px">
       <div class="sum" id="kpis"></div>
@@ -2550,7 +2550,7 @@ function colunasSugestao(it, g, r) {
   const c1 = it.sugCat && (cfg.categorias.find(c => c.nome === it.sugCat));
   const catOk = c1 && (bateCategoria(c1, it.T) || nomeNaDesc(c1, it.T) || abrevNaDesc(c1, it.T));
   const gc = cfg.categorias.find(c => c.nome === g.cat);
-  const cat = g.cat && g.cat !== OUT && g.cat !== it.sugCat && (!it.sugCat || (!catOk && gc && (nomeTodoNaDesc(gc, it.T.slice(0, 3)) || (bateCategoria(gc, it.T) && marcaDaCategoria(g.marca, g.cat))))) ? nomeOf(g.cat) : '';
+  let cat = g.cat && g.cat !== OUT && g.cat !== it.sugCat && (!it.sugCat || (!catOk && gc && (nomeTodoNaDesc(gc, it.T.slice(0, 3)) || (bateCategoria(gc, it.T) && marcaDaCategoria(g.marca, g.cat))))) ? nomeOf(g.cat) : '';
   // unidades e conteúdo unitário (pack): com a quantidade sugerida, ou com o mesmo total e o pack escrito em 2+ descrições (ou código de 14 dígitos)
   let un = '', cu = '';
   const nApp = g.qt === null || g.qt === undefined || g.qPadrao ? null : (g.qn || 1), uvApp = nApp === null ? null : Math.round((g.quv ?? g.qt) * 1000) / 1000;
@@ -2565,10 +2565,22 @@ function colunasSugestao(it, g, r) {
   const row = it.row || [];
   if (g.qt !== null && g.qt !== undefined && !isNaN(g.qt)) {
     const tot = Math.round(g.qt * 1000) / 1000, nF = g.qn || 1, uvF = Math.round((g.quv ?? g.qt) * 1000) / 1000;
-    if (qt === '' && (ci.qt >= 0 ? vaz(row[ci.qt]) : sob)) qt = tot;
-    if (un === '' && (ci.un >= 0 ? vaz(row[ci.un]) : sob)) un = nF;
-    if (cu === '' && (ci.cu >= 0 ? vaz(row[ci.cu]) : sob)) cu = uvF;
+    // coluna vazia ou que nem existe no arquivo: o app classifica (nos dois modos)
+    if (qt === '' && (ci.qt >= 0 ? vaz(row[ci.qt]) : true)) qt = tot;
+    if (un === '' && (ci.un >= 0 ? vaz(row[ci.un]) : true)) un = nF;
+    if (cu === '' && (ci.cu >= 0 ? vaz(row[ci.cu]) : true)) cu = uvF;
   }
+  // o que faltar no arquivo (coluna vazia ou ausente) o app sempre classifica: marca, fabricante e categoria
+  // (sem marca nas descrições: OUTRA MARCA / OUTRO FABRICANTE; sem categoria: OUTRA CATEGORIA)
+  const faltaArq = k => ci[k] >= 0 ? vaz(row[ci[k]]) : true;
+  if (marca === '' && faltaArq('mar')) marca = real(g.marca, '') ? g.marca : 'OUTRA MARCA';
+  if (fab === '' && faltaArq('fab')) {
+    const m = marca || it.sugMarca;
+    if (!real(m, 'OUTRA MARCA')) fab = 'OUTRO FABRICANTE';
+    else if (igual(m, g.marca) && real(g.fab, '')) fab = g.fab;
+    else { let f = ''; for (const DD of brandDicts()) if (DD.map.has(N(m))) { f = fabricante(N(m), seg, DD); break; } fab = real(f, '') ? f : 'OUTRO FABRICANTE'; }
+  }
+  if (cat === '' && faltaArq('cat') && (ci.sub < 0 || vaz(row[ci.sub]))) cat = nomeOf(g.cat || OUT);
   return { marca, fab, qt, un, cu, cat };
 }
 // pinta células de um .xlsx gerado pelo SheetJS (que não grava estilo): acrescenta um preenchimento em styles.xml

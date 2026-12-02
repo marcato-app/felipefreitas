@@ -603,3 +603,8 @@ Pontos pra checar, em ordem:
 - Contenido 1000 do arquivo + palavra de unidade na descrição (12UN, C/10, 5UN) gerava 1000UN. Agora, em categoria da cesta PERECIVEIS (ou segmento FLV_SEG), 1000 UN vira 1000 G e o descritivo sai 1KG; em FLV/carnes, 1000 ML também vira 1KG (leite continua 1L).
 - PRATO PRONTO OUTROS começa com PRATO PRONTO e PEIXE OUTROS com PEIXE (deixaram de ser dinâmicas).
 - Corrigido o libSeed (é K.libSeed.categorias) para MISTURA PO OUTROS / MISTURA PO SOBREMESA, que tinham ficado só no patch.
+
+## Padronizar descritivo + sugestões: o que faltar o app classifica (2026-12-02)
+- Em `colunasSugestao`: coluna vazia OU ausente no arquivo é sempre preenchida (nos dois modos, colunas e sobreposto): marca (sem marca nas descrições: OUTRA MARCA), fabricante (da marca do arquivo/sugerida; sem marca: OUTRO FABRICANTE), contenido, unidades, contenido unitário e categoria (sem categoria: OUTRA CATEGORIA). Antes, contenido/unidades só saíam se a coluna existisse (ou no sobreposto), e marca/fabricante/categoria podiam ficar em branco.
+- Ex.: arquivo com BARCODE, DESCRIPTIONS e CATEGORIA → sai marca, fabricante, unidades, contenido unitário e contenido; com FABRICANTE também → sai marca, unidades, contenido unitário e contenido.
+- testar_sugestao: linhas 25 e 27 (FABRICANTE vazio no arquivo) agora esperam OUTRO FABRICANTE.
