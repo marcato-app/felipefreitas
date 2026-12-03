@@ -618,3 +618,9 @@ Pontos pra checar, em ordem:
 - Avisos: sem folha, sem metragem, valores diferentes entre descrições.
 - No Padronizar descritivo + sugestões, quantidade/unidades/CU sugeridos seguem o padrão PH.
 - Testes: testar_regras 1098/1098, testar_sobrepor 52/52, testar_sugestao 86/86; BACKLOG_PERFUMARIA_1 (177 PH): 171 iguais à revisão manual em números, 5 com descrições divergentes (sinalizados).
+
+## Inícios de descritivo atualizados pela planilha INICIO_DESC_ATUALIZADO.xlsx (961 categorias)
+- 872 já estavam iguais; 73 alteradas em consts.json (libSeed/cfg, `dinamico: false`) e no patch `K.libPatches.inicioDescPlanilha_2026_12` (aplicado uma vez nas categorias já salvas no navegador/biblioteca).
+- Nomes da planilha que não batiam exatamente: ANTIINFLAMATORIO CAO/GATO/OUTRAS ESPECIES -> ANTI-INFLAMATORIO ...; ANTIBIOTICO OUTRA ESPECIES -> ANTIBIOTICO OUTRAS ESPECIES.
+- ASSENTO SANITÁRIO veio como "ASSENTI SANITARIO" (erro de digitação): mantido ASSENTO SANITARIO.
+- 16 nomes da planilha não existem no app (não criados): MISTURA ALCOOLICA LISTA ESPECIFICA, ISOTONICO COMUM, SUCO PROTEICO, DIESEL, ETANOL, GASOLINA, COLAGENO, SPRAY ANTIGRIPAL, PROPOLIS, MILHO PARA PIPOCA SAUDAVEL, ATUM EM CONSERVA, EMPADA PADARIA, PAO DE BATATA, HAIR SPRAY, SUPLEMENTO, MEDICAMENTO PET OUTROS.
