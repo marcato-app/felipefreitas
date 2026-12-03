@@ -608,3 +608,13 @@ Pontos pra checar, em ordem:
 - Em `colunasSugestao`: coluna vazia OU ausente no arquivo é sempre preenchida (nos dois modos, colunas e sobreposto): marca (sem marca nas descrições: OUTRA MARCA), fabricante (da marca do arquivo/sugerida; sem marca: OUTRO FABRICANTE), contenido, unidades, contenido unitário e categoria (sem categoria: OUTRA CATEGORIA). Antes, contenido/unidades só saíam se a coluna existisse (ou no sobreposto), e marca/fabricante/categoria podiam ficar em branco.
 - Ex.: arquivo com BARCODE, DESCRIPTIONS e CATEGORIA → sai marca, fabricante, unidades, contenido unitário e contenido; com FABRICANTE também → sai marca, unidades, contenido unitário e contenido.
 - testar_sugestao: linhas 25 e 27 (FABRICANTE vazio no arquivo) agora esperam OUTRO FABRICANTE.
+
+## Papel higiênico: padrão PH (pedido do usuário)
+- Categoria PAPEL HIGIENICO: descritivo `PH + MARCA + FD/FS/FT(/FQ) + METRAGEM + QUANTIDADE` (ex.: `PH CISNE FD 30M 24UN`).
+- UNIDADES = metragem × quantidade de rolos (720); CONTENIDO UNITARIO = CONTENIDO = quantidade de rolos (24).
+- `phPadrao(T)` em src.html: cada descrição vota uma vez em folha, metragem e rolos (vale o mais citado). Rolos: LV12, L12P11, 12R/ROLOS, C/12, 12UN, 12X30M, X4, fardo 16X4 → 4, 4X1 → 4; largura 9X/10X300M e "FD 8X250M"/"FD 10" (fardo) não contam.
+- Sem marca cadastrada (ou marca ROLAO): usa a palavra depois de "PAPEL HIG"/"PH" no descritivo, com aviso.
+- Interfolhado: `PH MARCA FD INTERFOLHADO 250FL`, UNIDADES = número de folhas, CU = CONTENIDO = 1.
+- Avisos: sem folha, sem metragem, valores diferentes entre descrições.
+- No Padronizar descritivo + sugestões, quantidade/unidades/CU sugeridos seguem o padrão PH.
+- Testes: testar_regras 1098/1098, testar_sobrepor 52/52, testar_sugestao 86/86; BACKLOG_PERFUMARIA_1 (177 PH): 171 iguais à revisão manual em números, 5 com descrições divergentes (sinalizados).

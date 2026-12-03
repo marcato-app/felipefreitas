@@ -1652,6 +1652,29 @@ function defaultQty(txt) {
   const u = ['UN', 'UND', 'UNID', 'UNIDADE', 'UNIDADES', 'U'].includes(m[2]) ? 'UN' : m[2];
   return { tot: +m[1], base: u, n: 1, uv: +m[1], flag: 'QTD_PADRAO' };
 }
+// PAPEL HIGIENICO: descritivo PH + MARCA + FD/FS/FT/FQ + METRAGEM + QUANTIDADE (PH CISNE FD 30M 24UN);
+// UNIDADES = metragem x quantidade (720), CONTENIDO UNITARIO = CONTENIDO = quantidade de rolos (24)
+// cada descrição vota uma vez por campo; vale o valor mais citado (empate: o da descrição que vem antes)
+function phPadrao(T) {
+  const vota = (re, f) => { const v = new Map(); T.forEach((t, i) => { const m = f(t); if (m !== null && m !== undefined) v.set(m, (v.get(m) || 0) + 1 + Math.pow(0.5, i + 1) / 10); }); return v.size ? { v: [...v].sort((a, b) => b[1] - a[1])[0][0], div: v.size > 1 } : null; };
+  const folha = vota(null, t => /(?<![A-Z])(FT|F\.?\s?T|F\/T|FOLHA TRIPLA|F TRIPLA|TRIPLA)(?![A-Z])/.test(t) ? 'FT'
+    : /(?<![A-Z])(FQ|F\.?\s?Q|4F|FOLHA QUADRUPLA|QUADRUPLA|QUADR)(?![A-Z])/.test(t) ? 'FQ'
+    : /(?<![A-Z])(FD|F\.?\s?D|F\/D|FL\/DP|F\.? ?DP|F\.? ?DUP\w*|FL\.? ?DUP\w*|FOLHA DUPL\w*|DUPLA|DUPLO|FDAQ)(?![A-Z0-9])/.test(t.replace(/(?<![A-Z])FD\s?(\d+)(?!\d|\s?(?:M|MT|MTS|MTR|METROS)(?![A-Z]))/g, 'FARDO $1')) ? 'FD'
+    : /(?<![A-Z])(FS|F\.?\s?S|F\/S|FL\.? ?S\w*|F\.? ?SIMP\w*|FOLHA SIMP\w*|FLH SIMP\w*|SIMPLES)(?![A-Z])/.test(t) ? 'FS' : null);
+  const met = vota(null, t => { const xs = [...t.matchAll(/(?<![0-9.,])(\d{2,3})\s?(?:M|MT|MTS|MTR|MTRS|METROS)(?![A-Z0-9])/g)].map(m => +m[1]).filter(x => x >= 10 && x <= 600); return xs.length ? xs[xs.length - 1] : null; });
+  const qtd = vota(null, t => { // rolos: LV12, L12P11, 12 ROLOS/12R, C/12, 12UN, 12X30M, X4; fardo 16X4 -> 4, 4X1 -> 4; largura 9X/10X300M não é quantidade
+    const ps = [/(?<![A-Z])LV\s?(\d{1,2})(?![0-9])/, /(?<![A-Z])L(\d{1,2})\s?P\d{1,2}(?![0-9])/, /(?<![0-9.,X])(\d{1,2})\s?(?:ROLOS?|ROLL?S?|RLS?|R)(?![A-Z])/, /(?<![A-Z])(?:C|COM|PC|PCT|PK)\s?\/?\s?(\d{1,2})(?![0-9.,]|\s?(?:M|MT|CM)(?![A-Z]))/, /(?<![0-9.,X])(\d{1,2})\s?(?:UN|UND|UNID|UNIDADES)(?![A-Z])/];
+    for (const p of ps) { const m = p.exec(t); if (m && +m[1] >= 1 && +m[1] <= 64) return +m[1]; }
+    let m = /(?<![0-9.,X])(\d{1,2})\s?X\s?(?:10\s?(?:CM)?\s?X\s?)?(\d{2,3})\s?(?:M|MT|MTS|MTR|METROS)(?![A-Z])/.exec(t);
+    if (m && !((+m[1] === 9 || +m[1] === 10) && +m[2] >= 100) && +m[1] >= 1) return +m[1];
+    m = /(?<![0-9.,])(\d{1,2})\s?X\s?(\d{1,2})(?![0-9.,A-Z])/.exec(t); if (m) return +m[2] === 1 ? +m[1] : +m[2];
+    m = /(?<![A-Z0-9])X\s?(\d{1,2})(?![0-9.,A-Z])/.exec(t); if (m && +m[1] >= 1) return +m[1];
+    return null; });
+  // marca sem cadastro: palavra logo depois de PAPEL HIGIENICO / PH (a mais citada); só usada quando a marca é OUTRA MARCA
+  const PH_STOP = /^(PAPEL|PAP|HIG|HIGIENICO|HIGIEN|H|PH|P|F|FD|FS|FT|FQ|FL|FOLHA|DUPLA|SIMPLES|TRIPLA|NEUTRO|NEUT|PERFUMADO|PERF|ROLAO|ROLO|ROLOS|INST|INSTIT|INSTITUCIONAL|BRANCO|BCO|LUXO|PREMIUM|C|COM|CX|PCT|FARDO|DE|E|100|CEL|CELULOSE|BIG|ROLL|LEVE|PAGUE|DUP|DUPL|INTERFOLHADO|INTERF|.*\d.*)$/;
+  const marcaLivre = vota(null, t => { const m = /(?<![A-Z])(?:PAPEL\s*HIG\w*|PAP\.?\s*HIG\w*|PH)\.?\s+(.*)$/.exec(t); if (!m) return null; const w = m[1].split(/[\s.\/]+/).find(x => x && !PH_STOP.test(x)); return w && w.length >= 3 ? w : null; });
+  return { marcaLivre: marcaLivre && marcaLivre.v, folha: folha && folha.v, folhaDiv: !!(folha && folha.div), met: met && met.v, metDiv: !!(met && met.div), n: qtd ? qtd.v : 1, nDiv: !!(qtd && qtd.div), semN: !qtd };
+}
 function itemQty(T, sug) {
   const votes = new Map(), reps = new Map(); const key = (t, b) => t + '|' + b;
   T.forEach((t, i) => {
@@ -2410,7 +2433,22 @@ async function runCore(pfx = '') {
       if (desc.length > DESC_MAX && iniTxt) { iniTxt = iniTxt.split(' ').map(abrevia).join(' '); desc = monta(); }
       descLongo = desc.length > DESC_MAX;
     }
+    let phQ = null; // papel higiênico: padrão PH (descritivo e conteúdo próprios)
+    if (a.cat === 'PAPEL HIGIENICO' && T.some(t => /(?<![A-Z])INTERFOLHA\w*/.test(t))) { // interfolhado: UNIDADES = número de folhas
+      const p = phPadrao(T), mt = ((brandTxt === 'ROLAO' ? '' : (usaEsp ? brandEsp : brandTxt)) || p.marcaLivre || '');
+      const fl = T.map(t => /(?<![0-9.,])(\d{1,2}\.\d{3}|\d{2,5})\s?(?:FOLHAS|FLS|FL)(?![A-Z])|(?:C|COM)\s?\/?\s?(\d{2,5})(?![0-9])/.exec(t)).find(Boolean);
+      const nf = fl ? +String(fl[1] || fl[2]).replace('.', '') : null;
+      desc = cleanD(['PH', mt, p.folha || '', 'INTERFOLHADO', nf ? nf + 'FL' : ''].filter(Boolean).join(' '));
+      phQ = { n: 1, met: nf || 1, avisos: [nf ? 'Papel higiênico interfolhado: UNIDADES = número de folhas' : 'Papel higiênico interfolhado sem número de folhas na descrição'] };
+      descCortado = false; descLongo = desc.length > DESC_MAX; qDesc = true;
+    } else if (a.cat === 'PAPEL HIGIENICO') {
+      const p = phPadrao(T), mt = ((brandTxt === 'ROLAO' ? '' : (usaEsp ? brandEsp : brandTxt)) || p.marcaLivre || '');
+      desc = cleanD(['PH', mt, p.folha || '', p.met ? p.met + 'M' : '', p.n + 'UN'].filter(Boolean).join(' '));
+      phQ = { n: p.n, met: p.met, avisos: [!(usaEsp ? brandEsp : brandTxt) && p.marcaLivre && 'Marca sem cadastro; no descritivo foi usado ' + p.marcaLivre, !p.folha && 'Papel higiênico sem tipo de folha (FD/FS/FT) na descrição', p.folhaDiv && 'Tipo de folha diferente entre descrições; usado ' + p.folha, !p.met && 'Papel higiênico sem metragem na descrição; UNIDADES = quantidade de rolos', p.metDiv && 'Metragem diferente entre descrições; usada ' + p.met + 'M', p.nDiv && 'Quantidade de rolos diferente entre descrições; usada ' + p.n, p.semN && 'Sem quantidade de rolos na descrição; usado 1'].filter(Boolean) };
+      descCortado = false; descLongo = desc.length > DESC_MAX; qDesc = true;
+    }
     const alerts = [];
+    if (phQ) alerts.push(...phQ.avisos);
     { const C0 = C.pa && T.map(t => matchPA(t, C.pa)).find(p => p && p.cat === a.cat);
       if (C0) alerts.push('Categoria pelo princípio ativo ' + C0.pa + (C0.corrigido ? ' (destino corrigido em relação à base)' : C0.validar ? ' (base pede validação)' : '')); }
     if (a.arqAviso) alerts.push(a.arqAviso);
@@ -2434,7 +2472,7 @@ async function runCore(pfx = '') {
     // por que a marca ficou diferente da do arquivo (resumo da planilha e da tela)
     const mMot = !N(it.sugMarca) ? 'arquivo sem marca' : N(marca) === sm ? 'igual ao arquivo' : !prioArq() ? 'prioridade do arquivo desligada'
       : !valido(it.sugMarca) ? 'arquivo com ' + sm : C.black.has(sm) ? 'marca do arquivo é palavra bloqueada' : 'trocada: marca do arquivo não aparece na descrição';
-    res.push({ it, cat: a.cat, marca, fab, qt: q.tot, qbase: q.base, qPadrao: q.flag === 'QTD_PADRAO', qn: q.tot === null ? null : (q.n || 1), quv: q.tot === null ? null : (q.n > 1 ? q.uv : q.tot), desc, alerts, pri, mMot, catErrada: !!a.arqTrocada, catSuspeita: a.catSuspeita || '', regraForte: a.regraForte || '', qDesc, persArq: !!persArq, ...((passe && passe.fixo) ? { segCat: seg, arqFalsa, voto: voto ? { marca: voto.marca, fab: voto.fab } : null } : {}) });
+    res.push({ it, cat: a.cat, marca, fab, ...(phQ ? { qt: phQ.n, qbase: 'UN', qPadrao: false, qn: (phQ.met || 1) * phQ.n, quv: phQ.n, ph: true } : { qt: q.tot, qbase: q.base, qPadrao: q.flag === 'QTD_PADRAO', qn: q.tot === null ? null : (q.n || 1), quv: q.tot === null ? null : (q.n > 1 ? q.uv : q.tot) }), desc, alerts, pri, mMot, catErrada: !!a.arqTrocada, catSuspeita: a.catSuspeita || '', regraForte: a.regraForte || '', qDesc, persArq: !!persArq, ...((passe && passe.fixo) ? { segCat: seg, arqFalsa, voto: voto ? { marca: voto.marca, fab: voto.fab } : null } : {}) });
     if (i % 250 === 0) { $('#prog').style.width = (50 + 50 * i / items.length).toFixed(1) + '%'; $('#runState').textContent = pfx + `Marca, conteúdo e descritivo: ${i.toLocaleString('pt-BR')} de ${items.length.toLocaleString('pt-BR')}…`; await new Promise(r => setTimeout(r, 0)); }
   }
   $('#prog').style.width = '100%';
@@ -2560,6 +2598,9 @@ function colunasSugestao(it, g, r) {
     const apoioPack = nApp > 1 && (dun || it.T.filter(t => { const q = itemQty([textoQtd(t)], null); return q.tot !== null && q.n === nApp; }).length >= Math.min(2, it.T.length));
     if (qt !== '' || apoioPack) { if (difUn) un = nApp; if (difCu) cu = uvApp; }
   }
+  // papel higiênico (padrão PH): CONTENIDO e CONTENIDO UNITARIO = rolos, UNIDADES = metragem x rolos; sugere o que for diferente do arquivo
+  if (g.ph) { const dif = (x, y) => x === null || x === undefined || isNaN(x) || Math.abs(x - y) > 1e-6;
+    qt = dif(qArq, g.qt) ? g.qt : ''; un = dif(it.arqUn, g.qn) ? g.qn : ''; cu = dif(it.arqCu, g.quv) ? g.quv : ''; }
   // campo vazio no arquivo (coluna existe, ou modo sobreposto): sempre classificado com o conteúdo do app (sem informação: 1 unidade)
   const ci = data.ci || {}, sob = cfg.sugModo === 'sobrepor', vaz = v => v === null || v === undefined || String(v).trim() === '';
   const row = it.row || [];
